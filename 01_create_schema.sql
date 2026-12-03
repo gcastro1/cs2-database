@@ -223,6 +223,8 @@ CREATE TABLE matches (
 -- ---------------------------------------------------------------------
 -- 8. player_match_stats   (M:N  players <-> matches)
 -- One player's kills / deaths / assists in one match.
+--   * team_id is the team the player represented in that map; it can
+--     differ from players.team_id (the CURRENT team) after a roster change.
 --   * Composite PK: at most one stat record per player per match.
 --   * Stat values cannot be negative.
 --   * Deleting a match deletes its stat lines; a player with recorded
@@ -231,6 +233,7 @@ CREATE TABLE matches (
 CREATE TABLE player_match_stats (
     match_id   INT  NOT NULL,
     player_id  INT  NOT NULL,
+    team_id	   INT  NOT NULL,
     assists    INT  NOT NULL DEFAULT 0,
     kills      INT  NOT NULL DEFAULT 0,
     deaths     INT  NOT NULL DEFAULT 0,
@@ -242,6 +245,10 @@ CREATE TABLE player_match_stats (
         ON DELETE CASCADE,
     CONSTRAINT fk_pms_player FOREIGN KEY (player_id)
         REFERENCES players (player_id)
+        ON UPDATE CASCADE
+        ON DELETE RESTRICT,
+	CONSTRAINT fk_pms_team FOREIGN KEY (team_id)
+		REFERENCES teams (team_id)
         ON UPDATE CASCADE
         ON DELETE RESTRICT,
     CONSTRAINT chk_pms_assists CHECK (assists >= 0),
