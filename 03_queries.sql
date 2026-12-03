@@ -89,10 +89,8 @@ SELECT
     t.team_name,
     SUM(pms.kills) AS total_kills
 FROM player_match_stats pms
-JOIN players p
-    ON pms.player_id = p.player_id
 JOIN teams t
-    ON p.team_id = t.team_id
+    ON pms.team_id = t.team_id
 GROUP BY t.team_id, t.team_name
 ORDER BY total_kills DESC;
 
