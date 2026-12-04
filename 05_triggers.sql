@@ -89,7 +89,7 @@ BEGIN
         WHERE series_id = NEW.series_id
         FOR UPDATE;
 
-        SET wins_needed = (series_best_of DIV 2) + 1;
+        SET wins_needed = series_wins_needed(series_best_of);
 
         -- A locking read sees current results even in a transaction that
         -- already read an earlier snapshot of this series.
@@ -202,7 +202,7 @@ BEGIN
     END IF;
 
     IF NOT (NEW.winner_id <=> OLD.winner_id) THEN
-        SET wins_needed = (series_best_of DIV 2) + 1;
+        SET wins_needed = series_wins_needed(series_best_of);
 
         -- A locking read sees current results even in a transaction that
         -- already read an earlier snapshot of this series.
@@ -320,32 +320,51 @@ JOIN teams AS t ON t.team_id = e.team_id
 WHERE e.tournament_id = 2 AND e.team_id IN (1, 4)
 ORDER BY e.placement;
 
--- 3. Enter five stat lines from Team Vitality for match 1.
-INSERT INTO player_match_stats (match_id, player_id, kills, deaths, assists)
-VALUES (@demo_match_id, 1, 18, 16, 4),
-       (@demo_match_id, 2, 21, 15, 5),
-       (@demo_match_id, 3, 15, 17, 3),
-       (@demo_match_id, 4, 13, 18, 6),
-       (@demo_match_id, 5, 17, 16, 4);
+ROLLBACK;
 
--- Expected: one row for team 1 with five stat lines.
+-- 3. Test player stat validation on a temporary match.
+START TRANSACTION;
+
+INSERT INTO playoff_series
+    (tournament_id, team1_id, team2_id, best_of, schedule_date, playoff_round)
+VALUES (2, 1, 4, 1, CURRENT_DATE, 'Demo');
+SET @stats_demo_series_id = LAST_INSERT_ID();
+
+INSERT INTO matches (series_id, match_number, map_id)
+VALUES (@stats_demo_series_id, 1, 5);
+SET @stats_demo_match_id = LAST_INSERT_ID();
+
+-- Enter five stat lines from Team Vitality.
+INSERT INTO player_match_stats (match_id, player_id, team_id, kills, deaths, assists)
+VALUES
+    (@stats_demo_match_id, 1, 1, 18, 16, 4),
+    (@stats_demo_match_id, 2, 1, 21, 15, 5),
+    (@stats_demo_match_id, 3, 1, 15, 17, 3),
+    (@stats_demo_match_id, 4, 1, 13, 18, 6),
+    (@stats_demo_match_id, 5, 1, 17, 16, 4);
+
+-- Expected: team_id = 1, stat_lines = 5.
 SELECT p.team_id, COUNT(*) AS stat_lines
 FROM player_match_stats AS stats
 JOIN players AS p ON p.player_id = stats.player_id
-WHERE stats.match_id = @demo_match_id
+WHERE stats.match_id = @stats_demo_match_id
 GROUP BY p.team_id;
 
 -- Uncomment to reject stats for player 6, who belongs to an outside team.
--- INSERT INTO player_match_stats (match_id, player_id) VALUES (@demo_match_id, 6);
+-- INSERT INTO player_match_stats (match_id, player_id, team_id, kills, deaths, assists)
+-- SELECT @stats_demo_match_id, player_id, team_id, 10, 10, 2
+-- FROM players
+-- WHERE player_id = 6;
 
 -- Uncomment both statements to test a sixth player from Team Vitality.
 -- INSERT INTO players (team_id, first_name, last_name, ign, start_date)
 -- VALUES (1, 'Demo', 'Reserve', 'demo_reserve', CURRENT_DATE);
--- INSERT INTO player_match_stats (match_id, player_id)
--- VALUES (@demo_match_id, LAST_INSERT_ID());
+-- INSERT INTO player_match_stats (match_id, player_id, team_id, kills, deaths, assists)
+-- VALUES (@stats_demo_match_id, LAST_INSERT_ID(), 1, 10, 10, 2);
 
--- Uncomment to test protection against deletion of a scored match.
--- DELETE FROM matches WHERE match_id = @demo_match_id;
+-- Uncomment to verify that player stats alone prevent deletion.
+-- DELETE FROM matches WHERE match_id = @stats_demo_match_id;
+
 ROLLBACK;
 
 -- 4. Correct the deciding match of the seeded Austin Major final.
@@ -359,4 +378,3 @@ JOIN teams AS t ON t.team_id = e.team_id
 WHERE e.tournament_id = 2 AND e.team_id IN (1, 4)
 ORDER BY e.placement;
 ROLLBACK;
-
