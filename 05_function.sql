@@ -1,5 +1,5 @@
 -- =====================================================================
--- 07_function.sql
+-- 05_function.sql
 -- Competitive CS2 Database (Team Stardust)
 -- Giovanni Castro, Jaxon Constanzo, Noah Garcia, David Rendon
 --

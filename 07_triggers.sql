@@ -1,5 +1,5 @@
 -- =====================================================================
--- 05_triggers.sql
+-- 07_triggers.sql
 -- Competitive CS2 Database (Team Stardust)
 -- Giovanni Castro, Jaxon Constanzo, Noah Garcia, David Rendon
 --
@@ -16,6 +16,7 @@
 -- Run after:
 --   01_create_schema.sql
 --   02_insert_data.sql
+--   05_function.sql
 --
 -- Match Workflow:
 --   Insert scheduled matches with a NULL winner or completed matches
